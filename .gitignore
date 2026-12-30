@@ -1,0 +1,10 @@
+bin/
+/ntfy-mcp
+
+# Secrets: never commit. The server's real .env lives on its host.
+.env
+.env.*
+!.env.sample
+
+# The real config names private hosts and people.
+config.toml

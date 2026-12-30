@@ -1,0 +1,34 @@
+# Copy to config.toml and edit. The ntfy token isn't here: it goes in .env.
+# The server checks this file when it starts, so restart it after a change:
+#   docker compose restart ntfy-mcp
+
+default_topic = "claude"         # used when Claude doesn't pick a topic
+timezone = "Australia/Melbourne" # for dates and times without an offset
+max_per_hour = 100               # sends allowed in any hour, across all topics
+
+[ntfy]
+url = "https://ntfy.example.com" # the server's root, without a topic
+
+[auth]
+issuer = "https://auth.example.com"           # Dex
+resource_url = "https://ntfy.example.com/mcp" # this server's public address
+audience = "ntfy-mcp"                         # the Dex client's ID
+allowed_emails = ["you@example.com"]
+
+[log]
+dir = "/data/log"   # in the container: the log volume
+retention_days = 30
+
+# The topics Claude may use, in the order it sees them. The token's ntfy user
+# needs read and write access to each one.
+[[topics]]
+name = "claude"
+description = "General messages, reminders and task updates"
+
+[[topics]]
+name = "critical"
+description = "Something is broken and needs attention now. Only post here when the user asks."
+
+[[topics]]
+name = "uptime"
+description = "Service up and down alerts from monitoring. Read it, but leave posting to the monitoring."

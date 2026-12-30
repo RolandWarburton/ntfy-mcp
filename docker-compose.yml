@@ -1,0 +1,65 @@
+# Runs an image built elsewhere and loaded with `make deploy`. This file,
+# config.toml and .env are all the server's folder needs.
+#
+# Published through Traefik on the ntfy server's own hostname: only the exact
+# paths below come here, and everything else still goes to ntfy. An ntfy topic
+# called exactly "mcp" can't be used.
+
+name: ntfy-mcp
+
+services:
+  ntfy-mcp:
+    image: ntfy-mcp:${NTFY_MCP_VERSION:-latest}
+    pull_policy: never
+    container_name: ntfy-mcp
+    environment:
+      NTFY_TOKEN: ${NTFY_TOKEN:?NTFY_TOKEN must be set in .env}
+      GOMEMLIMIT: 48MiB
+    volumes:
+      - type: bind
+        source: ./config.toml
+        target: /etc/ntfy-mcp/config.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      - data:/data # the notification log
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    healthcheck:
+      test: ["CMD", "ntfy-mcp", "healthcheck", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s
+    networks:
+      - services
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=services"
+      - "traefik.http.routers.ntfy-mcp.rule=Host(`${MCP_HOST:?MCP_HOST must be set in .env}`) && (Path(`/mcp`) || Path(`/.well-known/oauth-protected-resource`) || Path(`/.well-known/oauth-protected-resource/mcp`))"
+      - "traefik.http.routers.ntfy-mcp.priority=1000" # ahead of ntfy's rule for the whole host
+      - "traefik.http.routers.ntfy-mcp.entrypoints=websecure"
+      - "traefik.http.routers.ntfy-mcp.tls=true"
+      - "traefik.http.routers.ntfy-mcp.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ntfy-mcp.service=ntfy-mcp"
+      - "traefik.http.routers.ntfy-mcp.middlewares=ntfy-mcp-ratelimit"
+      - "traefik.http.middlewares.ntfy-mcp-ratelimit.ratelimit.average=80"
+      - "traefik.http.middlewares.ntfy-mcp-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.ntfy-mcp-ratelimit.ratelimit.burst=80"
+      - "traefik.http.services.ntfy-mcp.loadbalancer.server.port=8080"
+
+volumes:
+  data:
+
+networks:
+  services:
+    external: true
